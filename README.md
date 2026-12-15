@@ -1,8 +1,8 @@
 # Hand brace: 3D model from phone videos
 
-A 3D-printable model of a hand-made silver hand brace, rebuilt from 11 short
-phone videos (WhatsApp, 848×478) of the brace lying on a tarp next to a tape
-measure. The goal is to 3D-print copies and try alterations before changing
+A 3D-printable model of a hand-made silver hand brace, rebuilt from
+[11 short phone videos](#source-videos) (WhatsApp, 848×478) of the brace lying
+on a tarp next to a tape measure. The goal is to 3D-print copies and try alterations before changing
 the real brace.
 
 ![Final model](output/brace_render.png)
@@ -14,7 +14,7 @@ watertight, strip 5.5 × 1.6 mm.
 
 ## What the brace is
 
-From the videos (the unpainted silver video shows the rivets clearly), the brace is
+From the videos (the unpainted silver video, v06, shows the rivets clearly), the brace is
 **three flat silver strips running between two rivets**, with short tails past each rivet:
 
 | strip | what it does |
@@ -46,7 +46,7 @@ The approach got better in steps; every step was checked against the video.
    All frames registered in every video (reprojection error < 1 px), helped by the
    tarp's ripstop texture.
 3. **Scale:** `tools/tape_scale.py` casts two tape-measure marks onto the floor plane.
-   Two independent frames agree within 0.1–0.2 % (video 5: 33.9 mm per COLMAP unit).
+   Two independent frames agree within 0.1–0.2 % (v05: 33.9 mm per COLMAP unit).
 4. **Brace outline:** white paint on a dark tarp, so a brightness threshold gives
    the brace in each frame (`tools/carve.py: brace_mask`).
 5. **Shape:** `tools/curve_fit.py`: three Catmull-Rom splines (9 control points each)
@@ -60,7 +60,7 @@ The approach got better in steps; every step was checked against the video.
 7. **Check:** `tools/overlay.py` projects the solid back onto the real frames.
 
 > The brace was **moved partway through some videos**. Only still stretches of
-> frames are used (video 5: frames 0–59).
+> frames are used (v05: frames 0–59).
 
 ### Strip width and thickness
 
@@ -75,11 +75,11 @@ The approach got better in steps; every step was checked against the video.
 
 ### What is not certain
 
-- **The unpainted silver video shows a different shape.** Placing the video-5 brace
+- **The unpainted silver video (v06) shows a different shape.** Placing the v05 brace
   into it, rigidly or with the upper loop pivoted about the rivet axis, doesn't fit
   (≥ 4 px vs 1.3 px), and a free-form refit from there didn't converge
   (`tools/align_pivot.py`). Most likely the soft silver was bent between filming
-  sessions. **This model follows video 5 (the painted brace, its current state).**
+  sessions. **This model follows v05 (the painted brace, its current state).**
 - Small dents and twists below ~1 mm aren't captured.
 
 ## Files
@@ -92,6 +92,7 @@ The approach got better in steps; every step was checked against the video.
 | `output/brace_v3_curves.npz` | fitted centrelines (rivets `R`, strip control points `C`, tails `T`, in mm) |
 | `output/brace_render.png`, `output/fit_check_on_video.jpg` | render and video check |
 | `output/history/` | earlier versions (v1, v2, raw carved scan) |
+| `videos/` | the 11 source videos ([list](#source-videos)) |
 | `tools/` | all scripts |
 | `docs/` | images used in this README |
 
@@ -138,17 +139,41 @@ Frame names like `v05_f0024` mean video v05, frame 24 at 8 frames/s.
 
 ## Reproducing
 
-
+Everything runs from the videos in this repo. Tested on macOS (Apple Silicon)
+with Python 3.14 and COLMAP 4.2 (CPU only). Example for v05, the video the model
+is fitted to:
 
 ```bash
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
-brew install colmap                     # macOS; COLMAP 4.x
-swift tools/extract_frames.swift videos frames 8     # then split frames per video into <dir>/images
-tools/sfm.sh <video_dir>                             # camera tracking
-python tools/tape_scale.py <video_dir> <frame.jpg> u1 v1 u2 v2 <mm>   # scale from two tape marks
-python tools/curve_fit.py <video_dir> 0:60 <mm_per_unit> init.npz curves.npz
-python tools/smooth_brace.py curves.npz brace.stl
+brew install colmap
+
+# 1. frames: 8 per second from every video, then one folder per video
+swift tools/extract_frames.swift videos frames 8
+for v in $(ls frames | sed 's/_f.*//' | sort -u); do
+  mkdir -p pv/$v/images && mv frames/${v}_*.jpg pv/$v/images/
+done
+
+# 2. camera tracking (a few minutes per video)
+tools/sfm.sh pv/v05
+
+# 3. scale: two tape marks in one frame (pixel x y of each) and their distance in mm.
+#    For v05 these are the 2" and 4" marks; prints ~33.9 mm per unit.
+./venv/bin/python tools/tape_scale.py pv/v05 v05_f0064.jpg 240 215 236 402 50.8
+
+# 4. fit the strip curves to frames 0-59 (where the brace stays still).
+#    Start from the curves in this repo (or from your own rough guess).
+./venv/bin/python tools/curve_fit.py pv/v05 0:60 33.9 output/brace_v3_curves.npz curves.npz
+
+# 5. build the printable solid and check it against the video
+./venv/bin/python tools/smooth_brace.py curves.npz brace.stl --local brace_local.stl
+python3 -c "import numpy; numpy.save('pose_id.npy', numpy.zeros(6))"
+./venv/bin/python tools/overlay.py pv/v05 0:60 33.9 brace_local.stl pose_id.npy check.jpg 0 25 33 49
 ```
+
+The `.npz` curve files hold the rivets `R` (2×3), the strip control points `C`
+(3×9×3) and the tails `T` (2×3×3), in mm, in the local frame `tools/carve.py`
+builds for that video segment (floor at z = 0). The scripts were run from
+inside `tools/` during development; run them as above, or `cd tools` first.
 
 Earlier stages: `tools/carve.py` (visual hull), `tools/fit_model.py` +
 `tools/brace_model.py` (parametric v2), `tools/photogrammetry.swift` (Apple Object Capture).
