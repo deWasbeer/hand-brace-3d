@@ -7,8 +7,12 @@ the real brace.
 
 ![Final model](output/brace_render.png)
 
-**Print file:** [`output/brace.stl`](output/brace.stl): 91 × 45 × 45 mm,
+**Print file:** [`output/brace.stl`](output/brace.stl): 91 × 50 × 45 mm standing as filmed,
 watertight, strip 5.5 × 1.6 mm, rivet joints 4.4–4.8 mm thick.
+
+- **Technical drawing with dimensions:** [`output/technical_drawing.pdf`](output/technical_drawing.pdf)
+  ([PNG preview](output/technical_drawing.png))
+- **How to print it (FDM/PLA and resin), with pre-oriented files:** [PRINTING.md](PRINTING.md)
 
 ---
 
@@ -105,6 +109,8 @@ turns flat. [Close-up](docs/rivet_joints.png).
 | `output/variant_upper_loop_-15deg.stl`, `..._15deg.stl` | upper loop turned ±15° about the rivet axis, for fit testing |
 | `output/brace_v3_curves.npz` | fitted centrelines (rivets `R`, strip control points `C`, tails `T`, in mm) |
 | `output/brace_render.png`, `output/fit_check_on_video.jpg` | render and video check |
+| `output/technical_drawing.pdf` / `.png` | A3 drawing: front/top/side/iso views, strip section, rivet joint, key dimensions |
+| `output/print/` | STLs pre-oriented for FDM and resin, plus orientation previews ([PRINTING.md](PRINTING.md)) |
 | `output/history/` | earlier versions (v1, v2, raw carved scan) |
 | `videos/` | the 11 source videos ([list](#source-videos)) |
 | `tools/` | all scripts |
@@ -126,9 +132,9 @@ load the STL in CAD.
 
 ### Printing
 
-The model doesn't lie flat, so print it with supports (tree supports work well).
-For something worn on the hand, PETG, nylon or TPU are better than PLA; with
-PLA, use the 2.2 mm version.
+See **[PRINTING.md](PRINTING.md)**: best orientations (found by scoring 600
+build directions), FDM settings for PLA/PETG/TPU, resin settings, and
+pre-oriented STLs in `output/print/`.
 
 ## Source videos
 
@@ -187,6 +193,13 @@ python3 -c "import numpy; numpy.save('pose_id.npy', numpy.zeros(6))"
 The `.npz` curve files hold the rivets `R` (2×3), the strip control points `C`
 (3×9×3) and the tails `T` (2×3×3), in mm, in the local frame `tools/carve.py`
 builds for that video segment (floor at z = 0).
+
+Drawing and print preparation:
+
+```bash
+./venv/bin/python tools/drawing.py output/brace_v3_curves.npz brace_local.stl output/technical_drawing.pdf
+./venv/bin/python tools/print_orientation.py output/brace.stl output/brace_v3_curves.npz output/print
+```
 
 Earlier stages: `tools/carve.py` (visual hull), `tools/fit_model.py` +
 `tools/brace_model.py` (parametric v2), `tools/photogrammetry.swift` (Apple Object Capture).
