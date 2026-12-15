@@ -1,0 +1,8 @@
+# source videos and extracted frames belong to the brace's owner: not committed
+videos/
+frames/
+pv/
+*.mp4
+venv/
+__pycache__/
+.DS_Store
