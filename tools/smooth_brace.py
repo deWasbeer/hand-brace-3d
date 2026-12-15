@@ -1,13 +1,19 @@
 """Build the brace as one smooth solid with filleted joints (signed distance fields).
 
 Every strip is a band of rounded-rectangle cross-section (WIDTH x THICK) swept
-along its fitted centreline; free tail ends get a rounded half-disc end; each
-rivet is a shank with two domed heads. The pieces are joined with a *smooth*
-union (fillet radius ~BLEND), so where strips meet at the rivets the joint flows
-instead of stepping. The surface is extracted with marching cubes.
+along its fitted centreline; free tail ends get a rounded half-disc end.
+
+Rivet joints are built like real riveted strips: over the last ~14 mm before
+each rivet the strips turn so their flat faces lie in one plane and stack in
+two layers (the upper loop's strip on one side, the others on the other), with
+a small rivet (4 mm head, 0.5 mm proud) through the faces. So a joint is about
+two strips thick, not a lump.
+
+The pieces are joined with a smooth union (fillet ~BLEND) and the surface is
+extracted with marching cubes.
 
 usage: python smooth_brace.py <curves.npz> <out.stl> [--width 5.5] [--thick 1.6]
-       [--blend 1.5] [--voxel 0.25] [--loopB-angle 0] [--local out_local.stl]
+       [--blend 0.8] [--voxel 0.25] [--loopB-angle 0] [--local out_local.stl]
 
 --loopB-angle rotates the upper loop's top strip about the rivet axis (degrees),
 for trying a more open or closed upper loop.
@@ -43,10 +49,38 @@ def smin(a, b, k):
     return b * (1 - h) + a * h - k * h * (1 - h)
 
 
-def strip_sdf(X, P, ref, W, T, round_end=False):
+JOINT_LEN = 14.0     # mm over which a strip turns flat into its rivet joint
+RIVET_HEAD_D = 4.0   # rivet head diameter
+RIVET_PROUD = 0.5    # how far each rivet head stands off the strip face
+
+
+def unit(v):
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def strip_frames(P, ref, joints):
+    """Densified centreline and band directions for one strip.
+    joints: {0 or -1: (axis, offset)} for strip ends that sit in a rivet joint.
+    Near such an end the band turns flat into the joint plane (faces normal to the
+    rivet axis) and the strip shifts by `offset` along the axis into its layer."""
     P = densify(P)
-    t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
     B = FB.twist_free_band(P, ref)
+    t = unit(np.gradient(P, axis=0))
+    for end, (axis, off) in joints.items():
+        dist = s if end == 0 else s[-1] - s
+        x = np.clip(1 - dist / JOINT_LEN, 0, 1)
+        w = x * x * (3 - 2 * x)                       # smoothstep: 1 at the rivet, 0 at 8 mm
+        Bj = unit(np.cross(axis, t))                  # band width in the joint plane
+        Bj *= np.sign(np.sum(Bj * B, axis=1))[:, None]
+        B = unit((1 - w)[:, None] * B + w[:, None] * Bj)
+        P = P + (w * off)[:, None] * axis
+    t = unit(np.gradient(P, axis=0))
+    B = unit(B - np.sum(B * t, axis=1)[:, None] * t)
+    return P, B, t
+
+
+def strip_sdf(X, P, B, t, W, T, round_end=False):
     Th = np.cross(t, B)
     tree = cKDTree(P)
     dist, idx = tree.query(X, distance_upper_bound=W)
@@ -71,20 +105,39 @@ def strip_sdf(X, P, ref, W, T, round_end=False):
     return out
 
 
-def rivet_sdf(X, c, axis, stack, D):
+def rivet_sdf(X, c, axis, stack, D=RIVET_HEAD_D, proud=RIVET_PROUD):
+    """Rivet through a stack of strips (stack = total thickness): a shank plus a
+    low dome on each outer face, `proud` mm high."""
     axis = axis / np.linalg.norm(axis)
     Y = X - c
     h = Y @ axis
     rad = np.linalg.norm(Y - np.outer(h, axis), axis=1)
-    shank = np.maximum(rad - (D / 2 - 0.6), np.abs(h) - (stack / 2 + 0.5))
+    shank = np.maximum(rad - D / 4, np.abs(h) - stack / 2)
     out = shank
     for side in (-1, 1):
         hz = h - side * stack / 2
-        # flattened dome: ellipsoid radii (D/2, D/2, 0.45*D/2), approximate SDF
-        a, cz = D / 2, 0.45 * D / 2
+        a, cz = D / 2, proud                          # dome: ellipsoid (D/2, D/2, proud)
         k0 = np.sqrt((rad / a) ** 2 + (hz / cz) ** 2)
         out = np.minimum(out, (k0 - 1) * min(a, cz))
     return out
+
+
+def joint_axes(R, cs):
+    """Rivet axis at each rivet: normal of the plane that best holds the directions
+    in which the strips leave that rivet (real riveted strips lie face to face)."""
+    axes = []
+    for i, r in enumerate(R):
+        dirs = []
+        for k, c in enumerate(cs):
+            if k < 3:
+                d = (c[3] - c[0]) if i == 0 else (c[-4] - c[-1])
+            elif k - 3 == i:
+                d = c[3] - c[0]                        # tail i starts at rivet i
+            else:
+                continue
+            dirs.append(d / np.linalg.norm(d))
+        axes.append(np.linalg.svd(np.array(dirs))[2][2])
+    return axes
 
 
 def build(z, W, T, blend, vox, loopB_angle=0.0):
@@ -104,15 +157,19 @@ def build(z, W, T, blend, vox, loopB_angle=0.0):
     near = np.isfinite(cKDTree(np.vstack([densify(c) for c in cs] + [R])).query(
         X, distance_upper_bound=W + 2.5)[0])
     Xn = X[near]
-    parts = [strip_sdf(Xn, cs[0], nB, W, T), strip_sdf(Xn, cs[1], nA, W, T), strip_sdf(Xn, cs[2], nA, W, T)]
+    axes = joint_axes(R, cs)
+    # two layers per joint: upper loop's strip (arc 0) on one side, the rest on the other
+    layer = lambda k: +T / 2 if k == 0 else -T / 2
+    parts = []
+    for k, (arc, ref) in enumerate(((cs[0], nB), (cs[1], nA), (cs[2], nA))):
+        P, B, t = strip_frames(arc, ref, {0: (axes[0], layer(k)), -1: (axes[1], layer(k))})
+        parts.append(strip_sdf(Xn, P, B, t, W, T))
     if Tl is not None:
-        parts += [strip_sdf(Xn, tail, nA, W, T, round_end=True) for tail in cs[3:]]
+        for i, tail in enumerate(cs[3:]):
+            P, B, t = strip_frames(tail, nA, {0: (axes[i], layer(1))})
+            parts.append(strip_sdf(Xn, P, B, t, W, T, round_end=True))
     for i, r in enumerate(R):
-        a = cs[2]
-        tt = (a[1] - a[0]) if i == 0 else (a[-1] - a[-2])
-        tt = tt / np.linalg.norm(tt)
-        b = nA - (nA @ tt) * tt
-        parts.append(rivet_sdf(Xn, r, np.cross(tt, b / np.linalg.norm(b)), 3 * T, 5.5))
+        parts.append(rivet_sdf(Xn, r, axes[i], 2 * T))
     d = parts[0]
     for p in parts[1:]:
         d = smin(d, p, blend)
@@ -137,7 +194,7 @@ def build(z, W, T, blend, vox, loopB_angle=0.0):
 if __name__ == "__main__":
     z = np.load(sys.argv[1])
     W, T = arg("--width", 5.5), arg("--thick", 1.6)
-    m, nA, cs = build(z, W, T, arg("--blend", 1.5), arg("--voxel", 0.25), arg("--loopB-angle", 0.0))
+    m, nA, cs = build(z, W, T, arg("--blend", 0.8), arg("--voxel", 0.25), arg("--loopB-angle", 0.0))
     if "--local" in sys.argv:
         m.export(sys.argv[sys.argv.index("--local") + 1])
     b = FB.to_bed(m, nA, cs)

@@ -8,7 +8,7 @@ the real brace.
 ![Final model](output/brace_render.png)
 
 **Print file:** [`output/brace.stl`](output/brace.stl): 91 × 45 × 45 mm,
-watertight, strip 5.5 × 1.6 mm.
+watertight, strip 5.5 × 1.6 mm, rivet joints 4.4–4.8 mm thick.
 
 ---
 
@@ -37,7 +37,7 @@ The approach got better in steps; every step was checked against the video.
 | v1 | measured from one top-down frame + tape, parametric model | right idea, wrong sizes |
 | v2 | COLMAP camera tracking + silhouette carving ("visual hull"), parametric model fitted to it | sizes closer, but projected back onto the video the **shape is clearly wrong** ([image](docs/v2_parametric_on_video.jpg)) |
 | v3 | **free-form 3D curves fitted directly to the brace outline in 30 tracked frames** | matches the video to ~1.3 px, including frames the fit never saw ([image](docs/curve_fit_on_video.jpg)) |
-| v4 (current) | v3 + strip tails, rivets, measured strip width, smooth blended joints | final ([joints](docs/rivet_joints.png), [check on video](output/fit_check_on_video.jpg)) |
+| v4 (current) | v3 + strip tails, measured strip width, flat two-layer riveted joints, smooth blends | final ([joints](docs/rivet_joints.png), [check on video](output/fit_check_on_video.jpg)) |
 
 ### Pipeline (v3/v4)
 
@@ -54,13 +54,27 @@ The approach got better in steps; every step was checked against the video.
    so every curve point lands on the brace and every brace pixel is near a curve,
    with a bending penalty. Starting shape and topology read off the frames by eye.
 6. **Solid:** `tools/smooth_brace.py` sweeps a rounded-rectangle band along each
-   curve as a signed distance field, adds domed rivets, joins everything with a
-   1.5 mm smooth blend (so joints flow instead of stepping) and extracts the
-   surface with marching cubes.
+   curve as a signed distance field, builds the rivet joints (below), joins
+   everything with a 0.8 mm smooth blend and extracts the surface with marching cubes.
 7. **Check:** `tools/overlay.py` projects the solid back onto the real frames.
 
 > The brace was **moved partway through some videos**. Only still stretches of
 > frames are used (v05: frames 0–59).
+
+### Rivet joints
+
+Built like real riveted strips: over the last 14 mm before each rivet the strips
+turn so their flat faces lie in one plane (normal to the rivet axis) and stack in
+**two layers**: the upper loop's strip on one side, the others on the other. A
+small rivet (4 mm head, 0.5 mm proud) goes through the faces.
+
+| | through the rivet | thickest point within 3 mm |
+|---|---|---|
+| earlier version (strips crossing, 5.5 mm domed rivets) | 6.8–7.6 mm | 8.6–8.7 mm |
+| **now** | **4.4–4.8 mm** (2 × 1.6 mm strip + 2 × 0.5 mm heads) | 6.8–7.0 mm |
+
+The remaining extra thickness near the joints is where the steep upper strip
+turns flat. [Close-up](docs/rivet_joints.png).
 
 ### Strip width and thickness
 
@@ -103,8 +117,8 @@ The approach got better in steps; every step was checked against the video.
 python tools/smooth_brace.py output/brace_v3_curves.npz my_brace.stl --width 6 --thick 2.0
 # upper loop more open (+) or closed (-), degrees about the rivet axis
 python tools/smooth_brace.py output/brace_v3_curves.npz my_brace.stl --loopB-angle 10
-# softer or sharper joints
-python tools/smooth_brace.py output/brace_v3_curves.npz my_brace.stl --blend 2.5
+# softer or sharper blends where strips meet
+python tools/smooth_brace.py output/brace_v3_curves.npz my_brace.stl --blend 1.5
 ```
 
 For shape changes, edit the control points in `brace_v3_curves.npz` (numpy) or
