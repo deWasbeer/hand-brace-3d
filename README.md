@@ -115,10 +115,30 @@ The model doesn't lie flat, so print it with supports (tree supports work well).
 For something worn on the hand, PETG, nylon or TPU are better than PLA; with
 PLA, use the 2.2 mm version.
 
+## Source videos
+
+The 11 original videos are in [`videos/`](videos/). The scripts number them in
+filename order:
+
+| # | file | notes |
+|---|---|---|
+| v00 | `WhatsApp Video 2026-12-13 at 1.31.00 PM.mp4` | painted |
+| v01 | `WhatsApp Video 2026-12-13 at 1.31.03 PM.mp4` | painted |
+| v02 | `WhatsApp Video 2026-12-13 at 1.31.21 PM (1).mp4` | painted; used to cross-check sizes |
+| v03 | `WhatsApp Video 2026-12-13 at 1.31.21 PM (2).mp4` | painted |
+| v04 | `WhatsApp Video 2026-12-13 at 1.31.21 PM (3).mp4` | painted; used to cross-check sizes |
+| v05 | `WhatsApp Video 2026-12-13 at 1.31.21 PM (4).mp4` | painted; **the model is fitted to frames 0–59 of this one** |
+| v06 | `WhatsApp Video 2026-12-13 at 1.31.21 PM.mp4` | **unpainted silver**: rivets visible; brace moved mid-video |
+| v07 | `WhatsApp Video 2026-12-13 at 11.31.29 AM.mp4` | painted |
+| v08 | `WhatsApp Video 2026-12-13 at 11.31.33 AM.mp4` | painted |
+| v09 | `WhatsApp Video 2026-12-13 at 11.31.41 AM (1).mp4` | painted |
+| v10 | `WhatsApp Video 2026-12-13 at 11.31.41 AM.mp4` | painted |
+
+Frame names like `v05_f0024` mean video v05, frame 24 at 8 frames/s.
+
 ## Reproducing
 
-The source videos are **not in this repo** (they belong to the brace's owner).
-Put them in `videos/`, then:
+
 
 ```bash
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
