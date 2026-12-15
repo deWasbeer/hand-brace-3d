@@ -172,8 +172,7 @@ python3 -c "import numpy; numpy.save('pose_id.npy', numpy.zeros(6))"
 
 The `.npz` curve files hold the rivets `R` (2×3), the strip control points `C`
 (3×9×3) and the tails `T` (2×3×3), in mm, in the local frame `tools/carve.py`
-builds for that video segment (floor at z = 0). The scripts were run from
-inside `tools/` during development; run them as above, or `cd tools` first.
+builds for that video segment (floor at z = 0).
 
 Earlier stages: `tools/carve.py` (visual hull), `tools/fit_model.py` +
 `tools/brace_model.py` (parametric v2), `tools/photogrammetry.swift` (Apple Object Capture).
