@@ -7,6 +7,14 @@ the real brace.
 
 ![Final model](output/brace_render.png)
 
+> ### For the brace's owner: start here / Voor de eigenaar: begin hier
+> A plain-language guide to the model and how to print it, with pictures:
+>
+> - **English:** [Brace_guide_EN.pdf](docs/guide/Brace_guide_EN.pdf) ([read online](docs/guide/Brace_guide_EN.md))
+> - **Nederlands:** [Brace_handleiding_NL.pdf](docs/guide/Brace_handleiding_NL.pdf) ([online lezen](docs/guide/Brace_handleiding_NL.md))
+>
+> Everything below is the technical background.
+
 **Print file:** [`output/brace.stl`](output/brace.stl): 91 × 50 × 45 mm standing as filmed,
 watertight, strip 5.5 × 1.6 mm, rivet joints 4.4–4.8 mm thick.
 
@@ -28,8 +36,9 @@ From the videos (the unpainted silver video, v06, shows the rivets clearly), the
 | top strip (upper loop) | leans over the lower loop, with a rounded end that turns back past the right rivet |
 | tails | ~10 mm past the left rivet (continuing the front strip; the silver video shows screw holes there) and a ~5 mm tab at the right rivet |
 
-The rivets are about **61 mm apart** and sit **15–20 mm above the table**,
-not at table level. The strips are hand-bent, so nothing is symmetric.
+The rivets are about **61 mm apart** and sit off the table (4 mm and 10 mm up
+when the brace stands as filmed), not at table level. The strips are hand-bent,
+so nothing is symmetric.
 
 ## How the model was made
 
@@ -91,6 +100,15 @@ turns flat. [Close-up](docs/rivet_joints.png).
 - The paint layer adds a little to both. **Measuring the real strip with calipers
   would beat both numbers.**
 
+### How sure are the sizes?
+
+- **Scale** comes from the tape measure: two different frames of v05, using
+  different marks (2″→4″ and 4→14 cm), agree within 0.1 % (33.90 vs 33.91 mm per
+  COLMAP unit). v02, scaled from its own tape, gave the same brace length within
+  0.3 %. Overall size is good to about 1 % (≈1 mm). One camera model covers the
+  whole scene, so the brace standing above the tarp doesn't change the scale.
+- **Quick check on the real brace:** rivet centre to rivet centre should be **61 mm**.
+
 ### What is not certain
 
 - **The unpainted silver video (v06) shows a different shape.** Placing the v05 brace
@@ -111,10 +129,12 @@ turns flat. [Close-up](docs/rivet_joints.png).
 | `output/brace_render.png`, `output/fit_check_on_video.jpg` | render and video check |
 | `output/technical_drawing.pdf` / `.png` | A3 drawing: front/top/side/iso views, strip section, rivet joint, key dimensions |
 | `output/print/` | STLs pre-oriented for FDM and resin, plus orientation previews ([PRINTING.md](PRINTING.md)) |
+| `docs/guide/` | **plain-language guides for the owner**, English and Dutch, as Markdown and PDF |
+| `PRINTING.md` | technical print guide: orientation scores, full FDM and resin settings |
 | `output/history/` | earlier versions (v1, v2, raw carved scan) |
 | `videos/` | the 11 source videos ([list](#source-videos)) |
 | `tools/` | all scripts |
-| `docs/` | images used in this README |
+| `docs/` | images used in this README and the guides |
 
 ## Making alterations
 
@@ -201,8 +221,41 @@ Drawing and print preparation:
 ./venv/bin/python tools/print_orientation.py output/brace.stl output/brace_v3_curves.npz output/print
 ```
 
+Guides (Markdown → PDF; needs Google Chrome):
+
+```bash
+./venv/bin/python tools/make_guides.py docs/guide
+```
+
 Earlier stages: `tools/carve.py` (visual hull), `tools/fit_model.py` +
 `tools/brace_model.py` (parametric v2), `tools/photogrammetry.swift` (Apple Object Capture).
+
+## Project history
+
+What was done, in order:
+
+1. **First try:** Apple Object Capture on the videos. It failed: the thin strip is
+   too featureless at WhatsApp resolution, so it rebuilt the tarp instead.
+2. **v1:** a parametric model measured from one top-down frame and the tape measure.
+3. **Professional pipeline:** COLMAP camera tracking for 7 videos (every frame
+   registered), tape-measure scale, silhouette carving. Found that the brace was
+   moved partway through some videos.
+4. **v2:** the parametric model fitted to the carved scans. Projected back onto the
+   video, it clearly had the wrong shape.
+5. **v3:** free-form 3D curves (rivets and three strips) fitted directly to the
+   brace outline in 30 frames, ~1.3 px error, confirmed on held-out frames.
+   The topology was read off the unpainted video.
+6. **Rivet areas tidied:** real strip tails added, fins removed, no twisting at the joints.
+7. **Open items:** strip width measured (5.5 mm; thickness 1.6 mm estimated);
+   smooth blended joints; the pivot hypothesis tested on the silver video (not
+   confirmed); ±15° upper-loop variants and a 2.2 mm print version.
+8. **Repo:** private GitHub repo with the videos and this README.
+9. **Scale check:** confirmed from the tape measure (±1 %).
+10. **Slimmer rivet joints:** flat two-layer stack and small rivets, 4.4–4.8 mm
+    (was 6.8–7.6 mm).
+11. **Technical drawing** (A3) and **print preparation**: orientation scoring
+    for FDM and resin, pre-oriented STLs, [PRINTING.md](PRINTING.md).
+12. **Owner's guides** in English and Dutch (Markdown + PDF), in plain language.
 
 ## Re-filming tips (for a better scan)
 

@@ -7,3 +7,4 @@ manifold3d==4.0.0
 fast_simplification==0.2.0
 matplotlib==3.11.2
 pillow==13.0.0
+markdown==3.11.4
